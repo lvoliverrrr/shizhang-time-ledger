@@ -11,10 +11,10 @@ Kotlin Multiplatform + Compose Multiplatform 的跨端时间记账应用：Andro
 ## 下载与演示
 
 - **GitHub Releases**（安装包与演示视频）：<https://github.com/lvoliverrrr/shizhang-time-ledger/releases/latest>
-  - Android：`时账_TIME_LEDGER_v1.0.0.apk`（侧载安装）、`时账_TIME_LEDGER_v1.0.0.aab`（Google Play 上传）
-  - Windows x64：`时账_TIME_LEDGER_v1.0.0_x64.msi`
-  - macOS arm64：`时账_TIME_LEDGER_v1.0.0_arm64.dmg`（ad-hoc 签名，需右键 → 打开）
-  - 动效演示：`时账_W13_动效演示_60fps.mp4`（60fps，19.8s）、`时账_W13_动效预览.gif`
+  - Android：`shizhang-time-ledger-v1.0.0.apk`（侧载安装）、`shizhang-time-ledger-v1.0.0.aab`（Google Play 上传）
+  - Windows x64：`shizhang-time-ledger-v1.0.0-windows-x64.msi`
+  - macOS arm64：`shizhang-time-ledger-v1.0.0-macos-arm64.dmg`（ad-hoc 签名，需右键 → 打开）
+  - 动效演示：`time-ledger-w13-motion-demo-60fps.mp4`（60fps，19.8s）、`time-ledger-w13-motion-preview.gif`
 - 截图：`screenshots/desktop/`（15 屏 780×1688 离屏渲染）与 `release/store/`（1080×1920 商店图 12 张、Windows 1280×720 图 8 张）
 - 发布说明与校验和：`release/store/common/release_notes.md`、各 Release 附件中的 `SHA256SUMS.txt`
 
