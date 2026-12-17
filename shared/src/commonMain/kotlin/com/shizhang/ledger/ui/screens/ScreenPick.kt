@@ -44,10 +44,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -59,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.shizhang.ledger.domain.Category
 import com.shizhang.ledger.domain.RATE_ORDER
 import com.shizhang.ledger.domain.doneLine
@@ -79,6 +85,7 @@ import com.shizhang.ledger.ui.components.dashedBorder
 import com.shizhang.ledger.ui.components.dottedUnderline
 import com.shizhang.ledger.ui.components.hardShadow
 import com.shizhang.ledger.ui.components.liftShadow
+import com.shizhang.ledger.ui.components.outlinePath
 import com.shizhang.ledger.ui.components.tap
 import com.shizhang.ledger.ui.theme.AppFonts
 import com.shizhang.ledger.ui.theme.C
@@ -172,8 +179,10 @@ fun PickScreen(vm: AppViewModel) {
         "上一件 · $cn ${ld.sub.orEmpty()} ${ld.min}′ ${signed(ld.score)}"
     } ?: ""
 
-    // W10 选中反馈：点中哪张，其余票根变暗让位；150ms 后进入今日页（或自定义面板）
+    // W10 选中反馈：点中哪张，其余票根变暗让位；短暂停留后进入今日页（或自定义面板）
     var pickedKey by remember { mutableStateOf<String?>(null) }
+    // W14 悬停焦点：指针停在哪张，哪张被托起，其余票根轻轻退开让位
+    var hoverKey by remember { mutableStateOf<String?>(null) }
     // 点「自定义」会停在 PICK 上弹面板：面板一开就把选中态收回去，关掉面板后票板恢复原样
     LaunchedEffect(vm.overlay) { if (vm.overlay != null) pickedKey = null }
 
@@ -197,19 +206,23 @@ fun PickScreen(vm: AppViewModel) {
                             cat = cat, style = st, dims = dims,
                             picked = pickedKey == cat.key,
                             dimmed = pickedKey != null && pickedKey != cat.key,
+                            receded = pickedKey == null && hoverKey != null && hoverKey != cat.key,
+                            onHoverChange = { on -> hoverKey = if (on) cat.key else if (hoverKey == cat.key) null else hoverKey },
                             onPickStart = { if (pickedKey == null) { pickedKey = cat.key; true } else false },
-                        ) { vm.startCategory(cat) }
+                        ) { bounds -> vm.startCategory(cat, bounds) }
                     }
                     SlipRow(
                         cat = Category("__custom__", "自定义", 0.0, "＋", 0xFFC9A55C, "", "", "custom", false),
                         style = CUSTOM_STYLE, dims = dims,
                         picked = pickedKey == "__custom__",
                         dimmed = pickedKey != null && pickedKey != "__custom__",
+                        receded = pickedKey == null && hoverKey != null && hoverKey != "__custom__",
+                        onHoverChange = { on -> hoverKey = if (on) "__custom__" else if (hoverKey == "__custom__") null else hoverKey },
                         onPickStart = { if (pickedKey == null) { pickedKey = "__custom__"; true } else false },
                         customEntry = true,
                         stubOverride = "＋",
                         subtitleOverride = if (customs.isEmpty()) "写一个自己的分类" else customs.joinToString(" · ") { it.cn },
-                    ) { vm.openCustom() }
+                    ) { _ -> vm.openCustom() }
                 }
 
                 Spacer(Modifier.weight(1f))
@@ -302,11 +315,13 @@ private fun SlipRow(
     dims: PickDims,
     picked: Boolean,
     dimmed: Boolean,
+    receded: Boolean = false,
+    onHoverChange: (Boolean) -> Unit = {},
     onPickStart: () -> Boolean,
     customEntry: Boolean = false,
     stubOverride: String? = null,
     subtitleOverride: String? = null,
-    onClick: () -> Unit,
+    onClick: (Rect) -> Unit,
 ) {
     val f = LocalFonts.current
     val life = cat.key == "life"
@@ -315,22 +330,26 @@ private fun SlipRow(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    // W13：按 Apple 流体界面重做选票。
-    // - 悬停（桌面指针）：纸片被「托起」——上浮 3dp、放大 2%、回正 55%、投影变深、指针位置有暖色高光（tvOS focus 的 specular 简化版）、
-    //   图标轻转；离开时 smooth 回落。
-    // - 按下：smooth 短弹簧缩 7%、下沉 2dp、投影收紧；松手 snappy 回弹。
-    // - 选中：一条 bounce 0.22 的弹簧统一驱动「弹起 1.055 / 上提 5dp / 右抽 4dp / 反向轻甩」+ 暖白闪 + 一道高光扫过，
-    //   其余票变暗缩小；留 240ms 给反馈到峰值，随后屏间过渡接住它（不再截断弹簧）。
+    // W14：选票交互重做（Apple 流体界面 / visionOS 焦点感）：
+    // - 悬停（桌面指针）：立刻托起 8dp、放大 3.6%、回正、随指针做 ±4° 的 3D 微倾，投影拉远加深，
+    //   指针位置泛出大范围暖光 + 纸边亮起一圈描边，图标转 10° 放大 16%。
+    // - 按下：快速缩 7.5% 下沉；松手 snappy 弹起。
+    // - 选中：弹起 1.06 + 闪白 + 高光带扫过，其余票变暗退开；短暂停留后把票根矩形交给 App，
+    //   由 App 播「唰全屏成幕布 → 幕布上提露出今日页」的整屏过渡。
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val hovered by src.collectIsHoveredAsState()
     var cursor by remember { mutableStateOf(Offset.Unspecified) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var sizePx by remember { mutableStateOf(Size.Zero) }
     val interactive = !picked && !dimmed
     val hoverOn = hovered && interactive
-    val hover = springAsState(if (hoverOn) 1f else 0f, if (hoverOn) Motion.HoverIn else Motion.HoverOut, "slip-hover")
+    val hover = springAsState(if (hoverOn) 1f else 0f, if (hoverOn) Motion.SlipHover else Motion.SlipHoverOut, "slip-hover")
     val press = springAsState(if (pressed && interactive) 1f else 0f, if (pressed && interactive) Motion.PressDown else Motion.PressUp, "slip-press")
     val sel = springAsState(if (picked) 1f else 0f, Motion.Pop, "slip-sel")
     val dim = springAsState(if (dimmed) 1f else 0f, Motion.Select, "slip-dim")
+    val rec = springAsState(if (receded) 1f else 0f, Motion.HoverOut, "slip-recede")
+    LaunchedEffect(hoverOn) { onHoverChange(hoverOn) }
     val flash = remember { Animatable(0f) }
     val glint = remember { Animatable(0f) }
     LaunchedEffect(picked) {
@@ -347,28 +366,38 @@ private fun SlipRow(
     }
     Box(Modifier.fillMaxWidth().height(dims.slipH).padding(start = style.indent, end = style.trim)) {
         Row(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().zIndex(if (hoverOn) 2f else 0f)
+                .onGloballyPositioned { c ->
+                    bounds = c.boundsInRoot()
+                    sizePx = Size(c.size.width.toFloat(), c.size.height.toFloat())
+                }
                 .graphicsLayer {
                     val h = hover.value
                     val p = press.value
                     val sv = sel.value
                     val dv = dim.value
-                    // 悬停回正 55%，选中反向轻甩到 −0.25×原倾角（同一进度驱动，过冲自然）
-                    rotationZ = style.rot * (1f - 0.55f * h - 1.25f * sv)
-                    val scale = (1f + 0.024f * h - 0.07f * p + 0.055f * sv) * (1f - 0.015f * dv)
+                    val rv = rec.value
+                    // 悬停完全回正，并随指针做一点 3D 微倾（visionOS 纸上悬浮感）
+                    rotationZ = style.rot * (1f - 1f * h - 1.25f * sv)
+                    val nx = if (cursor.isSpecified && sizePx.width > 1f) cursor.x / sizePx.width - 0.5f else 0f
+                    val ny = if (cursor.isSpecified && sizePx.height > 1f) cursor.y / sizePx.height - 0.5f else 0f
+                    cameraDistance = 24f * density
+                    rotationY = nx * 11f * h * (if (interactive) 1f else 0f)
+                    rotationX = -ny * 8f * h * (if (interactive) 1f else 0f)
+                    val scale = (1f + 0.042f * h - 0.075f * p + 0.06f * sv) * (1f - 0.02f * dv) * (1f - 0.018f * rv)
                     scaleX = scale
                     scaleY = scale
-                    translationY = (-3.5.dp * h + 2.dp * p - 5.dp * sv).toPx()
-                    translationX = (2.dp * h + 4.dp * sv - 1.dp * p).toPx()
-                    alpha = 1f - 0.66f * dv
+                    translationY = (-10.dp * h + 2.dp * p - 6.dp * sv).toPx()
+                    translationX = (4.dp * h + 4.dp * sv - 1.dp * p - 2.dp * rv).toPx()
+                    alpha = (1f - 0.74f * dv) * (1f - 0.30f * rv)
                 }
                 .then(
                     if (!life) Modifier.liftShadow(
-                        color = Color(0x6B000000),
+                        color = Color(0x80000000),
                         shape = cut,
-                        dx = { 2f + 1.5f * hover.value + 2.4f * sel.value - 0.6f * press.value },
-                        dy = { 2.5f + 2.0f * hover.value + 3.2f * sel.value - 0.9f * press.value },
-                        halo = { maxOf(hover.value, sel.value) },
+                        dx = { 2f + 3.2f * hover.value + 2.6f * sel.value - 0.8f * press.value },
+                        dy = { 2.5f + 8.0f * hover.value + 3.8f * sel.value - 1.2f * press.value },
+                        halo = { maxOf(hover.value * 1.35f, sel.value * 1.15f) },
                     ) else Modifier,
                 )
                 .clip(cut)
@@ -408,7 +437,7 @@ private fun SlipRow(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         scope.launch {
                             awaitFrames(Motion.PICK_HOLD_MS.toLong())
-                            onClick()
+                            onClick(bounds)
                         }
                     }
                 }
@@ -417,33 +446,45 @@ private fun SlipRow(
                     drawContent()
                     val h = hover.value.coerceIn(0f, 1.2f)
                     val c = cursor
-                    // 指针位置的暖色高光（与 tvOS focus 的 specular highlight 同思路，幅度克制）
+                    // 指针位置的暖色高光：大范围、明显但克制，像光落在纸上
                     if (h > 0.002f && c.isSpecified) {
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFFFF7E2).copy(alpha = 0.34f * h),
-                                    Color(0xFFFFF7E2).copy(alpha = 0.10f * h),
+                                    Color(0xFFFFF8E4).copy(alpha = 0.60f * h),
+                                    Color(0xFFFFF3D4).copy(alpha = 0.22f * h),
                                     Color.Transparent,
                                 ),
                                 center = c,
-                                radius = size.width * 0.95f,
+                                radius = size.width * 1.05f,
+                            ),
+                        )
+                        // 顶部一条很淡的受光边
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color(0xFFFFF8E4).copy(alpha = 0.22f * h), Color.Transparent),
+                                startY = 0f, endY = size.height * 0.45f,
                             ),
                         )
                     }
+                    // 悬停时纸边亮起一圈暖白细线
+                    if (h > 0.01f) {
+                        val path = cut.outlinePath(size, layoutDirection)
+                        drawPath(path, Color(0xFFFFF6DC).copy(alpha = 0.78f * h.coerceAtMost(1f)), style = Stroke(2.0.dp.toPx()))
+                    }
                     // 选中：暖白闪（90ms 冲到峰值、420ms 平滑淡出）
                     val fl = flash.value.coerceIn(0f, 1f)
-                    if (fl > 0.001f) drawRect(Color(0xFFFFF7DF).copy(alpha = 0.30f * fl))
+                    if (fl > 0.001f) drawRect(Color(0xFFFFF7DF).copy(alpha = 0.42f * fl))
                     // 选中：560ms 高光带从左扫到右
                     val gv = glint.value
                     if (picked && gv > 0.001f && gv < 0.999f) {
                         val cx = (-0.35f + 1.70f * gv) * size.width
-                        val half = size.width * 0.16f
+                        val half = size.width * 0.18f
                         drawRect(
                             brush = Brush.linearGradient(
-                                colors = listOf(Color.Transparent, Color(0xFFFFF9E8).copy(alpha = 0.30f), Color.Transparent),
+                                colors = listOf(Color.Transparent, Color(0xFFFFF9E8).copy(alpha = 0.44f), Color.Transparent),
                                 start = Offset(cx - half, 0f),
-                                end = Offset(cx + half, size.height * 0.28f),
+                                end = Offset(cx + half, size.height * 0.30f),
                             ),
                         )
                     }
@@ -499,9 +540,9 @@ private fun SlipRow(
                 }
                 Box(
                     Modifier.size(32.dp).graphicsLayer {
-                        // W13：悬停时图标轻微转一下（−8° → −15°）并放大 10%，选中再微回弹，像被指针碰了一下
-                        rotationZ = -8f - 7f * hover.value + 4f * sel.value
-                        val s = 1f + 0.10f * hover.value + 0.08f * sel.value
+                        // W14：悬停时图标转 10°、放大 16%，选中再轻微回弹，像被指针碰了一下
+                        rotationZ = -8f - 12f * hover.value + 4f * sel.value
+                        val s = 1f + 0.18f * hover.value + 0.08f * sel.value
                         scaleX = s
                         scaleY = s
                     }.dashedBorder(
