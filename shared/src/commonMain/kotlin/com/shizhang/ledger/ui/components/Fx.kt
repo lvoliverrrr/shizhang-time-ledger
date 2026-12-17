@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private fun Shape.outlinePath(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection): Path {
+internal fun Shape.outlinePath(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection): Path {
     val outline = createOutline(size, layoutDirection, DummyDensity)
     val p = Path()
     when (outline) {
