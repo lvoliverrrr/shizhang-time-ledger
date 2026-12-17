@@ -7,6 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,8 +34,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,11 +45,14 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shizhang.ledger.domain.encodePngBytes
 import com.shizhang.ledger.domain.pad2
 import com.shizhang.ledger.domain.upscaleImage
+import com.shizhang.ledger.ui.components.PickCurtainOverlay
 import com.shizhang.ledger.ui.components.Txt
 import com.shizhang.ledger.ui.overlays.OverlayHost
 import com.shizhang.ledger.ui.overlays.ProSheet
@@ -105,19 +111,63 @@ private fun AppContent(vm: AppViewModel) {
         }
     }
     val motion = LocalMotionEnabled.current
-    // W13：屏间过渡改为 iOS 导航式横推（新屏整页滑入、旧屏退后 1/3 并压暗），过渡期屏蔽点按防「连点两屏」
+    // W13：屏间过渡为 iOS 导航式横推；过渡期屏蔽点按防「连点两屏」。
+    // W14：PICK→TODAY 单独走「票根唰成整屏 → 幕布上提露出今日页」导演，普通屏幕用 uiScreen 与 vm.screen 同步。
     var screenAnim by remember { mutableStateOf(false) }
-    var lastScreen by remember { mutableStateOf(vm.screen) }
+    var lastVmScreen by remember { mutableStateOf(vm.screen) }
     LaunchedEffect(vm.screen) {
-        if (lastScreen != vm.screen) {
-            lastScreen = vm.screen
-            if (motion) {
+        if (lastVmScreen != vm.screen) {
+            lastVmScreen = vm.screen
+            val viaCurtain = motion && vm.screen == Screen.TODAY && vm.pickCurtain != null
+            if (motion && !viaCurtain) {
                 screenAnim = true
                 awaitFrames(Motion.SCREEN_MS.toLong())
                 screenAnim = false
             }
         }
     }
+    var uiScreen by remember { mutableStateOf(vm.screen) }
+    var curtain by remember { mutableStateOf<PickCurtain?>(null) }
+    var curtainSkipNav by remember { mutableStateOf(false) }
+    var contentOrigin by remember { mutableStateOf(Offset.Zero) }
+    val curtainCover = remember { Animatable(0f) }
+    val curtainReveal = remember { Animatable(0f) }
+
+    // 普通屏幕同步：幕布路径由下面的导演接管，这里不抢
+    LaunchedEffect(vm.screen) {
+        val s = vm.screen
+        if (s != uiScreen) {
+            val curtainPath = motion && s == Screen.TODAY && uiScreen == Screen.PICK && vm.pickCurtain != null
+            if (!curtainPath) {
+                uiScreen = s
+                if (vm.pickCurtain != null) vm.consumePickCurtain()
+            }
+        }
+    }
+
+    // W14 幕布导演：cover 把票根扩成整屏 → 在幕布盖满时切到 TODAY → reveal 上提幕布露出今日页。
+    LaunchedEffect(vm.pickCurtain, motion) {
+        val c = vm.pickCurtain ?: return@LaunchedEffect
+        if (!motion) {
+            uiScreen = vm.screen
+            vm.consumePickCurtain()
+            return@LaunchedEffect
+        }
+        curtain = c
+        curtainCover.snapTo(0f)
+        curtainReveal.snapTo(0f)
+        curtainCover.animateTo(1f, Motion.CurtainCover)
+        if (vm.screen == Screen.TODAY) {
+            curtainSkipNav = true
+            uiScreen = Screen.TODAY
+            withFrameNanos { }
+            curtainReveal.animateTo(1f, Motion.CurtainReveal)
+            curtainSkipNav = false
+        }
+        curtain = null
+        vm.consumePickCurtain()
+    }
+
     // W13：任何面板打开时，底层页面像 iOS sheet 一样缩成一张圆角卡片（0.94 倍、圆角 18dp），露出深色底
     val sheetOpen = vm.overlay != null || vm.proSheetOpen
     val depth = rememberSpring(if (!motion && sheetOpen) 1f else 0f)
@@ -125,12 +175,17 @@ private fun AppContent(vm: AppViewModel) {
         if (motion) depth.animateTo(if (sheetOpen) 1f else 0f, Motion.SheetDepth)
         else depth.snapTo(if (sheetOpen) 1f else 0f)
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFF15120E))) {
-        // 屏幕层（会被面板压成背后卡片）
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF15120E))
+            .onGloballyPositioned { contentOrigin = it.positionInRoot() },
+    ) {
+        // 屏幕层（会被面板压成背后卡片；幕布上提时今日页 0.955→1 轻微放大迎上来）
+        val revealingToday = curtain != null && uiScreen == Screen.TODAY
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val d = depth.value
-                val s = 1f - 0.06f * d
+                val rv = if (revealingToday) curtainReveal.value.coerceIn(0f, 1.15f) else 0f
+                val s = (1f - 0.06f * d) * (0.982f + 0.018f * rv)
                 scaleX = s
                 scaleY = s
                 translationY = 3.dp.toPx() * d
@@ -144,22 +199,26 @@ private fun AppContent(vm: AppViewModel) {
         ) {
             if (motion) {
                 AnimatedContent(
-                    targetState = vm.screen,
+                    targetState = uiScreen,
                     transitionSpec = {
-                        val forward = targetState.ordinal >= initialState.ordinal
-                        val dir = if (forward) 1 else -1
-                        // 前进：新屏从右整页滑入，旧屏向左退 1/3 并压暗到 72%；返回反向。全程不透明、无叠影。
-                        ContentTransform(
-                            targetContentEnter = slideInHorizontally(Motion.NavSlide) { dir * it },
-                            initialContentExit = slideOutHorizontally(Motion.NavSlide) { -dir * (it / 3) } +
-                                fadeOut(Motion.ScreenDim, targetAlpha = 0.72f),
-                        )
+                        if (curtainSkipNav && initialState == Screen.PICK && targetState == Screen.TODAY) {
+                            ContentTransform(EnterTransition.None, ExitTransition.None)
+                        } else {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val dir = if (forward) 1 else -1
+                            // 前进：新屏从右整页滑入，旧屏向左退 1/3 并压暗到 72%；返回反向。全程不透明、无叠影。
+                            ContentTransform(
+                                targetContentEnter = slideInHorizontally(Motion.NavSlide) { dir * it },
+                                initialContentExit = slideOutHorizontally(Motion.NavSlide) { -dir * (it / 3) } +
+                                    fadeOut(Motion.ScreenDim, targetAlpha = 0.72f),
+                            )
+                        }
                     },
                     contentKey = { it },
                     label = "screen",
                 ) { s -> ScreenBody(vm, s) }
             } else {
-                ScreenBody(vm, vm.screen)
+                ScreenBody(vm, uiScreen)
             }
         }
         if (screenAnim) {
@@ -171,6 +230,15 @@ private fun AppContent(vm: AppViewModel) {
                         }
                     }
                 },
+            )
+        }
+        // W14：整屏幕布（盖满 → 上提），自带点击屏蔽
+        curtain?.let { cc ->
+            PickCurtainOverlay(
+                curtain = cc,
+                cover = { curtainCover.value },
+                reveal = { curtainReveal.value },
+                contentOrigin = contentOrigin,
             )
         }
         OverlayHost(vm)
