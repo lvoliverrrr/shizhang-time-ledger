@@ -1,0 +1,29 @@
+# build output
+build/
+.gradle/
+.kotlin/
+*.iml
+.idea/
+local.properties
+
+# secrets / signing (never commit)
+keystore.properties
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.mobileprovision
+mapping.txt
+secure/
+*.private
+.env
+
+# distribution scratch
+dist/
+release_tmp/
+release/v1.0.0/
+
+# os
+.DS_Store
+Thumbs.db

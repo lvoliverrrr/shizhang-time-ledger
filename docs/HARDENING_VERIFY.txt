@@ -1,0 +1,138 @@
+# HARDENING_VERIFY — 时账 TIME LEDGER v1.0.0 加固验证记录（Windows 续作更新版）
+# 生成/复扫时间：2026-12-17 03:37 CST（W6 产物）  工具：Windows 11 x64 / JDK 17 / Android build-tools 35.0.0 / apksigner / aapt2 / jarsigner / keytool / msiexec / python
+# 对应最终交付包：APK a31ed174…f123（3,206,134 B）、AAB 13f907bf…763b（4,912,837 B）、MSI f29b9c00…f9cb（47,958,885 B）
+# 原始日志：D:\tools\logs\w6_apksigner.txt、w6_aapt2_badging.txt、w6_aapt2_permissions.txt、w6_aapt2_xmltree.txt、
+#          w6_jarsigner.txt、w6_keytool_aab.txt、w6_render_obf.log、w4_vaultprobe_obf.log
+
+## 1. APK 签名校验（apksigner verify --verbose --print-certs）
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=ShiZhang TIME LEDGER, OU=ShiZhang, O=ShiZhang, L=Beijing, ST=Beijing, C=CN
+Signer #1 certificate SHA-256 digest: acc2204d5f370d7707bf67ed124e38d2ed25983f6149e382f0f2de668d33f0a8
+Signer #1 certificate SHA-1 digest: b2e9a53762246bb0f48d5eed5f300734f15bd9b5
+Signer #1 certificate MD5 digest: a0cf7a1e856e75ab3dd14b3f0af379ca
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 4096
+Signer #1 public key SHA-256 digest: 29b74aa731da53cbfac286535ce15a2b17f95110296b5290396222f5b47b36ad
+Signer #1 public key SHA-1 digest: c6c3b2c050a27a47986df819ecb874d51b199690
+Signer #1 public key MD5 digest: aed2168eeaeb31e4deedc08200655fed
+
+## 2. AAB 签名校验（jarsigner / keytool）
+jarsigner -verify: rc=0（“jar 已验证”；仅有自签名/无时间戳/部分条目 signed-in-JarFile-not-in-JarInputStream 的常规警告）
+keytool -printcert -jarfile: SHA256: AC:C2:20:4D:5F:37:0D:77:07:BF:67:ED:12:4E:38:D2:ED:25:98:3F:61:49:E3:82:F0:F2:DE:66:8D:33:F0:A8
+  → 与 APK 证书 acc2204d5f370d7707bf67ed124e38d2ed25983f6149e382f0f2de668d33f0a8 一致；DN=CN=ShiZhang TIME LEDGER, OU=ShiZhang, O=ShiZhang, L=Beijing, ST=Beijing, C=CN；有效期 2026-12-17 00:06:17 ~ 2056-12-09（30 年）；SHA384withRSA，4096 位
+
+## 3. badging（包名/版本/SDK）
+package: name='com.shizhang.ledger' versionCode='1' versionName='1.0.0' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+minSdkVersion:'26'
+targetSdkVersion:'35'
+application-label:'时账'
+launchable-activity: name='com.shizhang.ledger.android.MainActivity'  label='' icon=''
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+
+## 4. 权限（完整列表，aapt2 dump permissions）
+package: com.shizhang.ledger
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM'
+uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE' maxSdkVersion='28'
+permission: com.shizhang.ledger.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='com.shizhang.ledger.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+
+## 5. Manifest 安全属性（aapt2 dump xmltree）
+android:allowBackup(0x01010280)=false
+无 debuggable；无 usesCleartextTraffic；无 INTERNET
+组件：com.shizhang.ledger.android.MainActivity（MAIN/LAUNCHER）、AlarmReceiver、BootReceiver
+
+## 6. APK 文件清单统计（python zipfile 复扫）
+APK 文件总数: 81
+含 docs/原型/设计稿/reference/mapping/test 的条目数: 0
+lib/ 下 .so：
+  lib/arm64-v8a/libandroidx.graphics.path.so (10096 B)
+  lib/armeabi-v7a/libandroidx.graphics.path.so (7252 B)
+  lib/x86/libandroidx.graphics.path.so (9284 B)
+  lib/x86_64/libandroidx.graphics.path.so (10760 B)
+AAB 文件总数: 91
+
+## 7. 敏感串 / 加固符号扫描（最终包 .dex 合并字节）
+APK dex 'PRIVATE KEY': 0
+AAB dex 'PRIVATE KEY': 0
+APK dex 'TL_DEMO': 0；'seedHistory': 0
+APK dex 'SZ1-': 2（License 解析前缀，预期）
+APK dex 'entitlement.vault': 2；'shizhang.entitlement.v1': 1（AndroidKeystoreVault，预期）
+APK dex 'dpapi1': 0；'obf1': 0（桌面退路串不进 Android 包）
+APK dex 明文证书摘要 'acc2204d': 0
+APK dex 掩码 A0（'WD1dzjUpMhfgbxpAwerUpEZiaEZFp5aKIvMDUuAKzbo='）: 存在；A1（'9P99g2oeP2Dn0H2t06TsdqtH8Hkk7nUI0gHdNG05PRI='）: 存在
+  验证：base64decode(A0) XOR base64decode(A1) = acc2204d5f370d7707bf67ed124e38d2ed25983f6149e382f0f2de668d33f0a8（32 字节）
+APK dex 'AppIntegrity': 0（已混淆；mapping 中 AppIntegrity 有映射）
+APK classes.dex 中 'shizhang/ledger' 明文引用数: 21（仅保留组件/序列化类）
+APK dex 组件类引用：com/shizhang/ledger/android/MainActivity=1、AlarmReceiver=1、BootReceiver=1（Manifest 保留原名）
+
+## 8. R8 混淆抽查（secure/mapping/v1.0.0/mapping_v1.0.0.txt，W6 新 mapping）
+mapping 总行数: 202269；com.shizhang.ledger.* 类映射 135 条
+com.shizhang.ledger.domain.CalCell -> l1.a
+com.shizhang.ledger.domain.CellType -> l1.b
+com.shizhang.ledger.domain.ChartPoint -> l1.c
+com.shizhang.ledger.domain.Fortune -> l1.d
+com.shizhang.ledger.domain.LicensePayload -> l1.f
+com.shizhang.ledger.domain.MonthStats -> l1.g
+com.shizhang.ledger.domain.MonthVerdict -> l1.i
+com.shizhang.ledger.domain.StampInfo -> l1.o
+com.shizhang.ledger.domain.Tier -> l1.p
+com.shizhang.ledger.ui.AppViewModel -> n1.h
+com.shizhang.ledger.ui.OverlayState$Backfill -> n1.i
+data.* 保留（serializer 需要）:
+com.shizhang.ledger.data.AppData -> com.shizhang.ledger.data.AppData
+com.shizhang.ledger.data.Entry -> com.shizhang.ledger.data.Entry
+Android 组件保留（Manifest 需要）:
+com.shizhang.ledger.android.AlarmReceiver -> com.shizhang.ledger.android.AlarmReceiver
+com.shizhang.ledger.android.BootReceiver -> com.shizhang.ledger.android.BootReceiver
+com.shizhang.ledger.android.MainActivity -> com.shizhang.ledger.android.MainActivity
+
+## 9. Android 实机加固实测（MuMu 模拟器 Android 15/API 35，adb root）
+- 真包激活：files/entitlement.vault 332 B（base64 密文、不以 SZ1 开头）；shizhang_state.json 968 B，entitlement:null；grep -c 'SZ1-' = 0
+- force-stop 冷启后 ProSheet 仍“已激活 · 时账 Pro”（vault 读回，重新验签）
+- vault 篡改（root 覆写垃圾 base64 85 B）→ 重启 ProSheet 回输入态、恢复购买提示“没有找到有效的许可记录。”、logcat -b crash 0 条
+- 旧明文稿迁移：state 写回明文 entitlement（1187 B，SZ1 计数 1）→ 启动 → vault 重写 332 B、state 回 968 B entitlement:null、SZ1 计数 0、Pro 仍激活
+- 假签名重打包（另一 keystore，证书 f7217279…，CN=Repack Test）：启动 toast“安装包校验未通过，Pro 功能已暂停”→ 核心流程 +1 正常 → ProSheet 红字 + 激活/恢复被停用 → EGG 无“存长图” → 无 vault、crash 0
+- 详见 D:\tools\logs\gradle_desktopTest_7_w4b.log（202 tests, 0 failures）与 WORKLOG W4-E
+
+## 10. 桌面 ProGuard 混淆实证（Windows）
+- proguardReleaseJars：ProGuard 7.7.0；shared 业务/UI 类 → com/shizhang/ledger/a/b…；desktopApp → a–f + MainKt/RenderScreensKt/VaultProbeKt 保留；data.* 保留
+- 混淆 jar 渲染（W6 最终 app 目录）：java -Djava.awt.headless=true -Dskiko.library.path=<app> -cp "<app>\*" com.shizhang.ledger.desktop.RenderScreensKt D:\tools\shots\w6\obf_render 2 → 15 张 780x1688
+  与 screenshots\desktop（W5 重渲染，含 W-07 版面）逐像素比较：same 15 diff 0
+- 混淆 jar VaultProbeKt <lic>（W4 日志 w4_vaultprobe_obf.log）：
+  vaultProbe: os=Windows 11 prefix=dpapi1 roundtrip=true plaintextInFile=false cleared=true
+  vmProbe: launch1 isPro=true stateHasPlaintext=false vaultPrefix=dpapi1 vaultFile=true
+  vmProbe: launch2 (from vault) isPro=true
+  vmProbe: tampered vault isPro=false
+  vmProbe: OK
+
+## 11. Windows MSI 实证（W6 最终包）
+- MSI: 47,958,885 B，SHA-256 f29b9c00870b9854f9fdb161772cf4f2c9c49d864a86c76b5c7be55b8276f9cb
+- msiexec /a 管理安装解包 rc=0 → app\shared-desktop-1.0.0-5b3b424f3df5a1048b9b6b46dbfd2f1.jar SHA-256 FB8FAA4645655B644EEF566036259C693C46D0A2CBE691504B8F7301136CF984
+  = 构建目录 desktopApp\build\compose\binaries\main-release\app\时账 TIME LEDGER\app\ 同名文件（逐字节一致）
+- 静默装/卸（W4 实测；W6 同 ProductCode {5F03678D-B2D3-33E1-88B2-0C4C4B3AFCCA}）：/i rc=0 → %LOCALAPPDATA%\时账 TIME LEDGER\{app,runtime,exe}；/x rc=0 → 安装目录/快捷方式清空，%APPDATA%\ShiZhang 保留
+- 真实 exe 启动（W4）：TODAY 正常；明文稿迁移为 dpapi1: vault（591 B）；state 882 B 无 SZ1-
+
+## 12. 产物大小与 SHA256（最终）
+a31ed174774a60ee2df685f6d962a481758f65e46dbb16f890921512d853f123  dist/android/时账_TIME_LEDGER_v1.0.0.apk        (3206134 B)
+13f907bf3cc01b06e55405dbbb3eac55a683488232abc56b506f568d4daf763b  dist/android/时账_TIME_LEDGER_v1.0.0.aab        (4912837 B)
+73a32bb3fa9f38cb4028e01c48044d5c801fe11f6d86170e499cd37dd275122f  dist/macos/时账_TIME_LEDGER_v1.0.0_arm64.dmg      (68181680 B，mac 原版未重编)
+4ebb08866763b028dfd8ef76fefce94e9499d3269b670e85b6e880966e76c574  secure/mapping/v1.0.0/mapping_v1.0.0.txt          (23354768 B)
+f29b9c00870b9854f9fdb161772cf4f2c9c49d864a86c76b5c7be55b8276f9cb  dist/windows/时账_TIME_LEDGER_v1.0.0_x64.msi      (47958885 B)
+
+## 13. macOS DMG / .app 校验（mac 上实测，本轮未重编，沿用原记录）
+hdiutil verify: checksum of "dist/macos/时账_TIME_LEDGER_v1.0.0_arm64.dmg" is VALID
+codesign -v .app: OK (ad-hoc)；Identifier=com.shizhang.ledger；Signature=adhoc
+挂载 DMG → 复制 .app → 直接运行 4 秒存活：LAUNCH OK（2026-12-17 00:21 mac 实测）
+app 大小: 121M；无 docs/测试/源码 jar
+
+## 14. 归档校验（W6）
+release/v1.0.0：104 个文件；SHA256SUMS.txt 104 行逐行 Get-FileHash 复算 0 不符；manifest.json artifacts.windows.status=BUILT、tests total=202 failed=0

@@ -1,0 +1,5 @@
+# 关键词（用于商店后台关键词栏 / ASO 参考，逗号分隔）
+# 中文
+时间管理,时间记账,时间账本,时间小票,每日复盘,自律,专注计时,番茄钟,时间都去哪儿了,效率,手账,日结,月账本,自控,拖延
+# English
+time ledger,time tracking,time budget,daily receipt,time management,self discipline,focus timer,habit tracker,time audit,productivity,minimalist,journal,receipt,offline
