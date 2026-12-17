@@ -94,16 +94,16 @@ fun Modifier.tap(pressScale: Float = 0f, hoverGain: Float = Float.NaN, onClick: 
     val hover = springAsState(if (hovered) 1f else 0f, if (hovered) Motion.HoverIn else Motion.HoverOut, "tap-hover")
     // 悬停放大：按元件体量分档（文字链接只微微放大，圆形小按钮明显一点）
     val hg = if (!hoverGain.isNaN()) hoverGain else when {
-        pressScale <= 0f -> 0.008f
-        pressScale < 1.4f -> 0.016f
-        pressScale < 2.0f -> 0.028f
-        else -> 0.045f
+        pressScale <= 0f -> 0.012f
+        pressScale < 1.4f -> 0.026f
+        pressScale < 2.0f -> 0.045f
+        else -> 0.060f
     }
     val liftDp = when {
         pressScale <= 0f -> 0f
-        pressScale < 1.4f -> 1.6f
-        pressScale < 2.0f -> 1.2f
-        else -> 0.8f
+        pressScale < 1.4f -> 2.2f
+        pressScale < 2.0f -> 1.8f
+        else -> 1.2f
     }
     return hoverable(src)
         .clickable(interactionSource = src, indication = null, onClick = onClick)
