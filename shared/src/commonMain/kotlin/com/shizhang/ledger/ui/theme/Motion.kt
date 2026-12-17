@@ -44,17 +44,24 @@ object Motion {
 
     // ---------- 交互弹簧（全部来自 Apple 的 duration / bounce 口径） ----------
     /** 按下：短而干净，不回弹（相当于 Apple interactiveSpring / smooth 短时长）。 */
-    val PressDown: SpringSpec<Float> = apple(duration = 0.20f, bounce = 0f)
-    /** 松手：snappy，bounce 0.16（Apple .snappy 基础 bounce 是 0.15）。 */
-    val PressUp: SpringSpec<Float> = apple(duration = 0.34f, bounce = 0.16f)
-    /** 悬停进入：快而稳，像指针把元件轻轻托起。 */
-    val HoverIn: SpringSpec<Float> = apple(duration = 0.26f, bounce = 0.06f)
+    val PressDown: SpringSpec<Float> = apple(duration = 0.16f, bounce = 0f)
+    /** 松手：snappy，bounce 0.18（Apple .snappy 基础 bounce 是 0.15）。 */
+    val PressUp: SpringSpec<Float> = apple(duration = 0.30f, bounce = 0.18f)
+    /** 悬停进入：快而稳，指针一扫到就立刻跟手（W14 压到 0.16s，不能「没反应」）。 */
+    val HoverIn: SpringSpec<Float> = apple(duration = 0.16f, bounce = 0.10f)
     /** 悬停离开：smooth 回落，不抢戏。 */
-    val HoverOut: SpringSpec<Float> = apple(duration = 0.34f, bounce = 0f)
+    val HoverOut: SpringSpec<Float> = apple(duration = 0.26f, bounce = 0f)
+    /** 票根悬停：行程更大（上浮 8dp + 3.6% 放大 + 3D 微倾），bounce 0.12 给一点「被托起来」的弹性。 */
+    val SlipHover: SpringSpec<Float> = apple(duration = 0.34f, bounce = 0.12f)
+    val SlipHoverOut: SpringSpec<Float> = apple(duration = 0.40f, bounce = 0f)
     /** 选中/高亮：小 bounce 0.18，收得干净。 */
     val Select: SpringSpec<Float> = apple(duration = 0.38f, bounce = 0.18f)
-    /** 选票弹起：bounce 0.22，一次轻微过冲（约 5–6%）。 */
-    val Pop: SpringSpec<Float> = apple(duration = 0.42f, bounce = 0.22f)
+    /** 选票弹起：bounce 0.24，一次明显但克制的过冲。 */
+    val Pop: SpringSpec<Float> = apple(duration = 0.44f, bounce = 0.24f)
+    /** W14：选票「唰」成整屏幕布；干脆利落，只有一点点过冲。 */
+    val CurtainCover: SpringSpec<Float> = apple(duration = 0.36f, bounce = 0.05f)
+    /** W14：幕布上提/退场，露出今日页；比覆盖稍慢，形成层次。 */
+    val CurtainReveal: SpringSpec<Float> = apple(duration = 0.46f, bounce = 0.08f)
     /** 底部面板上滑：Apple 抽屉口径 duration 0.4 / bounce 0.2 的克制版。 */
     val Sheet: SpringSpec<Float> = apple(duration = 0.44f, bounce = 0.08f)
     /** 面板下滑退场：比入场更快、不回弹，像 iOS sheet 被放走。 */
@@ -89,8 +96,8 @@ object Motion {
     const val MED_MS = 190
     /** 屏间导航过渡的输入屏蔽窗口（弹簧大致落定所需）。 */
     const val SCREEN_MS = 420
-    /** PICK 选票：松手后让弹起反馈到峰值，随即进入今日页/自定义（不截断动画，屏幕过渡会接住它）。 */
-    const val PICK_HOLD_MS = 240
+    /** PICK 选票：松手后让弹起/闪白先亮一下，随即「唰」成全屏幕布（W14）。 */
+    const val PICK_HOLD_MS = 120
     /** 面板关闭淡出的时长。 */
     const val SHEET_OUT_MS = 180
 
