@@ -11,7 +11,6 @@
 | Android | `shizhang-time-ledger-v1.1.0.apk` | 直接安装（W14 最新构建，versionCode 2） |
 | Android | `shizhang-time-ledger-v1.1.0.aab` | Google Play 上传包（W14 最新构建） |
 | Windows x64 | `shizhang-time-ledger-v1.1.0-windows-x64.msi` | 双击安装（W14 最新构建） |
-| macOS arm64 | `shizhang-time-ledger-v1.0.0-macos-arm64.dmg` | 较早的 macOS 构建：本机为 Windows，W14 未在 Mac 上重编。ad-hoc 签名、未公证，首次打开请右键 →「打开」 |
 | 演示视频 | `time-ledger-w14-motion-demo-60fps.mp4`、`time-ledger-w14-motion-preview.gif` | W14 动效演示（60fps 离屏渲染 + 后期叠加演示光标，20.9s） |
 | 校验 | `SHA256SUMS.txt` | 以上全部附件的 SHA-256 |
 
@@ -27,7 +26,7 @@
 ## 说明
 
 - W14 演示视频由 Compose 离屏渲染真实指针事件（`hoverable` + `PointerType.Mouse`）逐帧输出 60fps 后编码；本机 Windows 真实窗口抓屏受桌面会话遮挡，未能额外录屏，但离屏走的是与桌面端相同的共享 UI 代码。
-- 本版未重新在 macOS 上打包。macOS 的 DMG 仍为较早的 v1.0.0 构建，功能与数据格式兼容，但不包含 W14 动效。
+- 本版未提供 macOS 安装包：本机为 Windows，W14 未在 Mac 上重编；旧版 DMG 已从发布页移除，避免与最新动效版混淆。macOS 源码仍在仓库中，可在 Mac 上用 `scripts/build_macos_dmg.sh` 构建。
 
 ## English (brief)
 
@@ -36,4 +35,4 @@ v1.1.0 is the W14 motion redesign of TIME LEDGER.
 - **Hover (desktop pointer):** the hovered ticket lifts ~10dp and scales ~4.2%, tilts slightly with pointer position, deepens its shadow, lights a warm radial highlight and top edge, and turns its icon; sibling tickets dim and recede.
 - **Click → full-screen curtain:** after a short press/flash, the tapped ticket's rectangle springs out to fill the whole screen in that category's color, revealing the large rate and category name, then the whole curtain lifts away to reveal the Today screen with parallax.
 - All v1.0.0 features remain: seven built-in categories plus a Custom entry (custom name/weight/color, editable weights), daily net result, receipts, monthly ledger, bedtime auto-receipt, PNG export and optional offline Pro.
-- Android and Windows assets are the latest W14 builds (version 1.1.0 / versionCode 2). The macOS arm64 DMG is the earlier v1.0.0 build (not rebuilt for W14), ad-hoc signed and not notarized — right-click → Open on first launch. The demo video is a 60 fps offscreen render with a composited cursor overlay.
+- Android and Windows assets are the latest W14 builds (version 1.1.0 / versionCode 2). No macOS package is included in this release: the old v1.0.0 DMG has been removed from the release page so only the latest version is offered; the macOS source remains in the repo and can be built on a Mac with `scripts/build_macos_dmg.sh`. The demo video is a 60 fps offscreen render with a composited cursor overlay.
