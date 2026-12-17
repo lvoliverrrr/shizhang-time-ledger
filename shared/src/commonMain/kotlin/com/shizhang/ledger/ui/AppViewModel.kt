@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import com.shizhang.ledger.data.AppData
 import com.shizhang.ledger.data.DaySummary
 import com.shizhang.ledger.data.EntitlementVault
@@ -101,6 +102,9 @@ class AppViewModel(
         private set
     /** W11：截图/离屏渲染模式。为 true 时关闭入场动效，让静帧直接落在终态。 */
     var instantRender by mutableStateOf(false)
+        private set
+    /** W14：选票点击后的「唰全屏 → 幕布上提」过渡数据；界面播完后调用 consumePickCurtain() 清掉。 */
+    var pickCurtain by mutableStateOf<PickCurtain?>(null)
         private set
 
     /** W10：当前分类目录（7 内置 + 自定义，叠加权重覆盖）。 */
@@ -267,11 +271,23 @@ class AppViewModel(
     }
 
     // ---------- 选档 ----------
-    fun startCategory(cat: Category) {
+    /** W14：bounds 为被点票根在窗口根坐标系中的矩形；界面用它把票根「唰」成整屏幕布。 */
+    fun startCategory(cat: Category, bounds: Rect? = null) {
         if (!data.onboardingDone) return
         val now = clock()
         applyData(LedgerEngine.startCategory(data, cat, now))
         nowMs = now
+        pickCurtain = PickCurtain(
+            color = cat.color,
+            name = cat.cn,
+            english = cat.eg,
+            rateLabel = cat.rateLabel,
+            subtitle = cat.defaultSub,
+            x = bounds?.left ?: 0f,
+            y = bounds?.top ?: 0f,
+            w = bounds?.width ?: 0f,
+            h = bounds?.height ?: 0f,
+        )
         screen = Screen.TODAY
         pickMeta = PickMeta.IDLE
         overlay = null
@@ -279,6 +295,11 @@ class AppViewModel(
 
     fun startTier(tier: Tier) {
         startCategory(catalog.byKey(tier.key) ?: tier.toCategory())
+    }
+
+    /** 幕布过渡播完，清掉一次性数据。 */
+    fun consumePickCurtain() {
+        pickCurtain = null
     }
 
     fun endOne() {
