@@ -312,3 +312,13 @@
   - 各渠道客观门槛：Google Play 需注册并实名审核（$25，个人新号 12 人×14 天测试）；国内 Android 商店需各开发者账号 + 软件著作权（约 30–60 天）/部分需 APP 备案；Apple App Store/Mac App Store 需 Apple Developer 账号（$99/年）+ Mac 正式签名/公证 + App Store Connect，且 App Store 不接受 DMG、本项目无 iOS 客户端；Microsoft Store 需 Partner Center + MSIX（当前只有 Win32 MSI）。
   - 已做能做的准备：`release/store/android_google_play/screenshots/` 12 张同步为 W13 最新 1080×1920；`docs/RELEASE_GUIDE.md` 更新 W13 产物哈希并新增 §6「发布到应用商城的实际边界」；`release/store/android_google_play/upload_notes.md` 更新 AAB/APK 尺寸与哈希；`release/v1.0.0/` 归档重跑（105 文件，0 不符）。
   - 未做且不能声称完成：**Google Play / 华为 / 小米 / OPPO / vivo / 应用宝 / 三星 / Microsoft Store / Apple App Store 的实际提交与上架**——需 Owner 提供账号与上述材料后执行。
+### W14 动效重做：悬停强反馈 + 全屏幕布转场（2026-12-17 18:00–20:10）
+
+- **用户反馈**：W13 悬停没反应、点击效果还是老样子、缺乏高级感；明确要点击后「唰一下全屏然后变成幕布」的整屏过渡。W14 直接改代码并重出三端产物与演示视频。
+- **悬停**：`ScreenPick.kt` `SlipRow` 悬停弹簧改 `Motion.SlipHover`（0.34s / bounce 0.12），完全回正；上浮 10dp、放大 4.2%、按指针位置 ±11°/±8° 3D 微倾（`cameraDistance = 24 × density`）、投影拉远加深、暖光径向高光 alpha 0.60、顶部受光边 + 2dp 暖白描边、图标转 12° 放大 18%；新增 `hoverKey` 焦点态，未悬停票透明度降至 70%、缩 1.8%、左移 2dp，悬停行 `zIndex(2f)` 防止投影被盖。`Widgets.kt` 的 `tap` 悬停放大分档提高到 1.2% / 2.6% / 4.5% / 6.0%，上浮 2.2 / 1.8 / 1.2dp。
+- **点击 → 全屏幕布**：按压/弹起/闪白/高光带保留，停留缩短 `PICK_HOLD_MS = 120ms`；`boundsInRoot()` 把票根矩形传给 `vm.startCategory(cat, bounds)`。新增 `PickCurtain.kt` + `PickCurtainOverlay.kt`：票根矩形由 `cover` 弹簧（0.36s / bounce 0.05）扩成整屏并染成该分类代表色，巨幅汇率/分类名/默认项/「時」圆章在扩张中从纸面显出（按当前票根矩形 clipPath 裁切），点阵纹理 + 斜向扫光 + 右上暖光；盖满后 `curtainSkipNav=true` 无动画切到 TODAY，再以 `reveal` 弹簧（0.46s / bounce 0.08）整片幕布上提 −1.06×屏高退场，内容带视差，今日页 0.982→1 轻弹迎上；过渡期 overlay 消耗全部指针事件防误触。
+- **全局**：`Motion.PressDown` 0.16s、`PressUp` 0.30s / bounce 0.18、`HoverIn` 0.16s / bounce 0.10；`Fx.outlinePath` 改 internal。
+- **验证**：`RenderScreens -Pmode=film` 重出 4 段 1256 帧（v1_pick 300、v2_sheet 480、v3_backfill 320、v4_dismiss 156）；`D:\tools\w14_video.py` 编码 `时账_W14_动效演示_60fps.mp4`（20.93s，6,627,563 B，SHA-256 `56cb46f7…0b76c3`）与 `时账_W14_动效预览.gif`（3,272,233 B，`7da04aa2…7126cd4`）；离屏抽帧确认悬停行托起高亮、兄弟退暗、点击后票根扩成蓝色幕布「+0.5 成长」再上提露出 Today。`.\gradlew.bat :shared:desktopTest` 通过。
+- **版本与产物**：版本升至 1.1.0（versionCode 2），避免与 1.0.0 同版本无法覆盖升级；`build_windows.ps1` 改 release 任务 + `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8`。Android APK 3,288,054 B `ee8d1488…fc6476`（签名校验通过，版本 1.1.0 / 2）；AAB 5,102,787 B `56e6a8fc…fc0fe66`；Windows MSI 48,311,141 B `057230c2…f139a9`。macOS 本机为 Windows 无法重编，沿用 v1.0.0 早期 DMG 并在 Release 注明。
+- **GitHub**：`gh_push` 推送 README/脚本/W14 源码等 16 个文件到 main；创建 Release v1.1.0（latest）并上传 ASCII 附件：APK/AAB/MSI、旧 macOS DMG、W14 演示 MP4/GIF、SHA256SUMS.txt。三个 `.github/workflows/*.yml` 因 gh token 缺 `workflow` scope 仍 404 未入库；`build-windows.yml` 本地已修正为 release MSI 路径。
+- W14 结束：2026-12-17 20:10
