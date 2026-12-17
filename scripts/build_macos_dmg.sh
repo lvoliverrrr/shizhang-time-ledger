@@ -18,5 +18,5 @@ cp -R "$APP" /tmp/shizhang_dmgroot/
 ln -s /Applications /tmp/shizhang_dmgroot/Applications
 mkdir -p dist/macos
 hdiutil create -volname "时账 TIME LEDGER" -srcfolder /tmp/shizhang_dmgroot -ov -format UDZO -imagekey zlib-level=9 \
-  "dist/macos/时账_TIME_LEDGER_v1.0.0_arm64.dmg"
-shasum -a 256 "dist/macos/时账_TIME_LEDGER_v1.0.0_arm64.dmg"
+  "dist/macos/时账_TIME_LEDGER_v1.1.0_arm64.dmg"
+shasum -a 256 "dist/macos/时账_TIME_LEDGER_v1.1.0_arm64.dmg"
