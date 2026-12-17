@@ -97,11 +97,21 @@ fun App(vm: AppViewModel) {
 
 @Composable
 private fun AppContent(vm: AppViewModel) {
-    // 计时/跨日 ticker：显示时间永远由「开始时刻」推算，不累加
-    LaunchedEffect(Unit) {
+    // W15：计时/跨日 ticker。前后台门控（appActive=false 时完全停摆，息屏/后台零唤醒）；
+    // 计时中按整秒 1Hz 唤醒，空闲时按整分钟 1/min 唤醒；时间始终由「开始时刻」推算，不累加。
+    val appActive = vm.appActive
+    val running = vm.data.running != null
+    LaunchedEffect(appActive, running) {
+        if (!appActive) return@LaunchedEffect
         while (true) {
             vm.onTick()
-            delay(250)
+            val now = vm.nowMs
+            val delayMs = if (running) {
+                1_000L - (now % 1_000L)
+            } else {
+                60_000L - (now % 60_000L)
+            }
+            delay(delayMs.coerceAtLeast(16L))
         }
     }
     LaunchedEffect(vm.toast) {

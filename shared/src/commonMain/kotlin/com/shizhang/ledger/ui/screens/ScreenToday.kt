@@ -85,7 +85,9 @@ import org.jetbrains.compose.resources.painterResource
 fun TodayScreen(vm: AppViewModel) {
     val f = LocalFonts.current
     val data = vm.data
-    val net = vm.currentNet()
+    // W15：整页只读分钟级时钟；秒级 nowMs 只在 RunClock 小 Composable 里读，避免整页每秒重组。
+    val minuteMs = vm.minuteMs
+    val net = vm.netAt(minuteMs)
     val dayKey = vm.activeDayKey
     val running = data.running
     val st = stampInfo(net)
@@ -182,7 +184,7 @@ fun TodayScreen(vm: AppViewModel) {
             )
             // center card
             if (running != null) {
-                RunCard(vm, running.tier, running.sub, running.startMs, net)
+                RunCard(vm, running.tier, running.sub, running.startMs, net, minuteMs)
             } else {
                 IdleCard(vm)
             }
@@ -200,7 +202,7 @@ fun TodayScreen(vm: AppViewModel) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                     if (running != null) {
                         val rt = vm.catalog.byKey(running.tier)
-                        val lm = runningMinutes(running.startMs, vm.nowMs)
+                        val lm = runningMinutes(running.startMs, minuteMs)
                         val ls = runningScore(running.tier, lm, vm.catalog)
                         LiveRow(rt?.cn ?: "自定义", running.sub, lm, ls)
                     }
@@ -220,12 +222,11 @@ fun TodayScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun RunCard(vm: AppViewModel, tierKey: String, sub: String, startMs: Long, net: Int) {
+private fun RunCard(vm: AppViewModel, tierKey: String, sub: String, startMs: Long, net: Int, minuteMs: Long) {
     val f = LocalFonts.current
     val tier = vm.catalog.byKey(tierKey)
     val color = tier?.let { Color(it.color) } ?: C.redDeep
     val shape = CutCornerShape(topEnd = 12.dp, bottomStart = 12.dp)
-    val sec = ((vm.nowMs - startMs) / 1000).coerceAtLeast(0)
     Box(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().rotate(-0.7f)
             .hardShadow(Color(0x241B1712), shape, 3.dp, 3.5.dp)
@@ -239,8 +240,8 @@ private fun RunCard(vm: AppViewModel, tierKey: String, sub: String, startMs: Lon
                 Txt("${tier?.cn ?: "自定义"} · $sub", f.sans700, 12.sp, C.ink, letterSpacing = 0.4.sp, lineHeight = 15.6.sp, modifier = Modifier.weight(1f), maxLines = 1)
                 Txt(rateHour(tier?.rate ?: 0.0), f.mono600, 10.sp, color)
             }
-            Txt(secToClock(sec), f.mono800, 46.sp, C.ink, Modifier.padding(top = 1.dp, bottom = 2.dp), letterSpacing = (-1.5).sp, lineHeight = 53.sp)
-            Txt(runHint(tierKey, net, vm.nowMinutesOfDay(), vm.catalog), f.sans400, 10.sp, Color(0xFF6F6551), lineHeight = 14.5.sp)
+            RunClock(vm, startMs)
+            Txt(runHint(tierKey, net, vm.minutesOfDayAt(minuteMs), vm.catalog), f.sans400, 10.sp, Color(0xFF6F6551), lineHeight = 14.5.sp)
         }
         Box(
             Modifier.align(Alignment.BottomEnd).padding(end = 11.dp, bottom = 10.dp).rotate(-6f)
@@ -251,6 +252,14 @@ private fun RunCard(vm: AppViewModel, tierKey: String, sub: String, startMs: Lon
             Txt("计时中", f.sans900, 8.sp, color.copy(alpha = 0.86f), letterSpacing = 1.6.sp, lineHeight = 10.sp)
         }
     }
+}
+
+/** W15：秒表读秒每 1Hz 只重组这一小块文本；不再带着 RunCard / TODAY 整页一起重组。 */
+@Composable
+private fun RunClock(vm: AppViewModel, startMs: Long) {
+    val f = LocalFonts.current
+    val sec = ((vm.nowMs - startMs) / 1000L).coerceAtLeast(0L)
+    Txt(secToClock(sec), f.mono800, 46.sp, C.ink, Modifier.padding(top = 1.dp, bottom = 2.dp), letterSpacing = (-1.5).sp, lineHeight = 53.sp)
 }
 
 @Composable

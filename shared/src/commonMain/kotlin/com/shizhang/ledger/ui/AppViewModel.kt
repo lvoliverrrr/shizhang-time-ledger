@@ -2,6 +2,7 @@ package com.shizhang.ledger.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
@@ -70,6 +71,8 @@ class AppViewModel(
 ) {
     var data by mutableStateOf(forcedData ?: repo.load())
         private set
+    /** W15：分类目录缓存，只在 data 变化时重建，避免每次读取都重新分配/排序/建 Map。 */
+    private var catalogCache: Catalog = Catalog(data.customCategories, data.weightOverrides)
     /** 安装包签名自校验结果；false 时仅降级 Pro / 导出增强，核心记账不受影响。 */
     var integrityOk by mutableStateOf(true)
         private set
@@ -94,6 +97,15 @@ class AppViewModel(
         private set
     var nowMs by mutableStateOf(clock())
         private set
+    /**
+     * W15：分钟级 UI 时钟。只在跨分钟（或计时满整分钟）时更新，
+     * 供净收益/流水行等读取，避免秒级 nowMs 更新把整张 TODAY 页拖着重组。
+     */
+    var minuteMs by mutableLongStateOf(nowMs)
+        private set
+    /** W15：前后台门控。Android onResume/onPause 切换；桌面端默认一直活跃。 */
+    var appActive by mutableStateOf(true)
+        private set
     var proSheetOpen by mutableStateOf(false)
         private set
     var licenseMsg by mutableStateOf<String?>(null)
@@ -107,9 +119,9 @@ class AppViewModel(
     var pickCurtain by mutableStateOf<PickCurtain?>(null)
         private set
 
-    /** W10：当前分类目录（7 内置 + 自定义，叠加权重覆盖）。 */
+    /** W10：当前分类目录（7 内置 + 自定义，叠加权重覆盖）。W15 起走缓存。 */
     val catalog: Catalog
-        get() = Catalog(data.customCategories, data.weightOverrides)
+        get() = catalogCache
 
     private val persist: Boolean = forcedData == null
 
@@ -140,7 +152,7 @@ class AppViewModel(
         }
         if (data.entitlement != null) {
             val cleaned = data.copy(entitlement = null)
-            data = cleaned
+            updateData(cleaned)
             if (persist) repo.save(cleaned)
         }
     }
@@ -154,12 +166,18 @@ class AppViewModel(
     suspend fun savePng(bytes: ByteArray, fileName: String): String = host.savePng(bytes, fileName)
 
     fun nowMinutesOfDay(): Int = com.shizhang.ledger.domain.minutesOfDay(nowMs, tz())
+    /** W15：用分钟级时钟算当前分钟数，供计时卡提示读取（不会因秒数变化重组）。 */
+    fun minutesOfDayAt(now: Long): Int = com.shizhang.ledger.domain.minutesOfDay(now, tz())
 
     // ---------- 派生 ----------
     val activeDayKey: String
         get() = data.activeDayKey.ifEmpty { logicalDayKey(nowMs, tz(), data.bedMinutes, data.manualMode) }
 
-    fun currentNet(): Int = netNow(data.entries, data.running?.tier, data.running?.startMs, nowMs, catalog)
+    /** W15：按传入时间点算净收益；UI 传 minuteMs，旧调用方仍走 currentNet()。 */
+    fun netAt(now: Long): Int = netNow(data.entries, data.running?.tier, data.running?.startMs, now, catalog)
+    fun currentNet(): Int = netAt(nowMs)
+    /** W15：TODAY 页用，只读 minuteMs，按分钟更新。 */
+    fun uiNet(): Int = netAt(minuteMs)
 
     fun liveMinutes(): Int = data.running?.let { runningMinutes(it.startMs, nowMs) } ?: 0
 
@@ -178,15 +196,23 @@ class AppViewModel(
     }
 
     // ---------- 内部 ----------
-    private fun applyData(d: AppData) {
+    private fun updateData(d: AppData) {
+        catalogCache = Catalog(d.customCategories, d.weightOverrides)
         data = d
+    }
+    private fun syncClock(now: Long) {
+        nowMs = now
+        minuteMs = now
+    }
+    private fun applyData(d: AppData) {
+        updateData(d)
         if (persist) repo.save(d)
         host.rescheduleAlarm(d)
     }
 
     private fun boot() {
         val now = clock()
-        nowMs = now
+        syncClock(now)
         var d = data
         if (!d.onboardingDone) {
             if (d.activeDayKey.isNotEmpty()) {
@@ -212,10 +238,14 @@ class AppViewModel(
         }
     }
 
-    /** 每秒 tick：刷新计时，执行跨日结算。 */
+    /** 刷新计时并执行跨日结算（测试/兼容入口；UI 由 App 按 1Hz 计时中 / 1min 空闲调度）。 */
     fun onTick() {
         val now = clock()
+        val runStart = data.running?.startMs
+        val minuteChanged = now / 60_000L != minuteMs / 60_000L ||
+            (runStart != null && runningMinutes(runStart, now) != runningMinutes(runStart, minuteMs))
         nowMs = now
+        if (minuteChanged) minuteMs = now
         if (!data.onboardingDone || !persist) return
         // 回前台时偶发时间倒退（改系统时间）不处理；仅 cur > active 才跨日
         val cur = logicalDayKey(now, tz(), data.bedMinutes, data.manualMode)
@@ -223,15 +253,22 @@ class AppViewModel(
             val (d2, roll) = LedgerEngine.rolloverIfNeeded(data, now, tz(), catalog)
             if (roll.closedDayKey != null) {
                 applyData(d2)
+                minuteMs = now
                 overlay = null
                 receiptDayKey = roll.closedDayKey
                 if (screen != Screen.RECEIPT) screen = Screen.RECEIPT
                 data.summaries[roll.closedDayKey]?.let { host.notifyReceipt(it) }
             } else if (d2 != data) {
                 applyData(d2)
+                minuteMs = now
                 if (screen == Screen.TODAY || screen == Screen.PICK) screen = Screen.TODAY
             }
         }
+    }
+
+    /** W15：前后台门控；false 时 App 的 ticker 完全停摆（息屏/后台零唤醒）。 */
+    fun setActive(active: Boolean) {
+        if (appActive != active) appActive = active
     }
 
     /** 回前台/恢复时调用（Android onResume、桌面窗口重新聚焦）。 */
@@ -275,8 +312,8 @@ class AppViewModel(
     fun startCategory(cat: Category, bounds: Rect? = null) {
         if (!data.onboardingDone) return
         val now = clock()
+        syncClock(now)
         applyData(LedgerEngine.startCategory(data, cat, now))
-        nowMs = now
         pickCurtain = PickCurtain(
             color = cat.color,
             name = cat.cn,
@@ -304,7 +341,7 @@ class AppViewModel(
 
     fun endOne() {
         val now = clock()
-        nowMs = now
+        syncClock(now)
         applyData(LedgerEngine.endOne(data, now))
         screen = Screen.PICK
         pickMeta = PickMeta.DONE
@@ -325,7 +362,7 @@ class AppViewModel(
     fun manualClose() {
         if (screen != Screen.TODAY) return
         val now = clock()
-        nowMs = now
+        syncClock(now)
         overlay = null
         val (d, dayKey) = LedgerEngine.triggerReceipt(data, now, tz(), auto = false, catalog = catalog)
         applyData(d)
@@ -350,8 +387,8 @@ class AppViewModel(
     fun again() {
         val closed = receiptDayKey ?: data.lastClosedDayKey ?: return
         val now = clock()
+        syncClock(now)
         applyData(LedgerEngine.againNewDay(data, closed, now, tz()))
-        nowMs = now
         receiptDayKey = null
         overlay = null
         screen = Screen.PICK
@@ -579,8 +616,8 @@ class AppViewModel(
     }
 
     fun debugSetData(d: AppData) {
-        data = d
-        nowMs = clock()
+        updateData(d)
+        syncClock(clock())
     }
 
     /** Android 返回键：true = 已消费（不退出 App）。 */

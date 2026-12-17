@@ -12,8 +12,8 @@ if ($LASTEXITCODE -ne 0) { throw "Gradle 构建失败" }
 New-Item -ItemType Directory -Force -Path "dist\windows" | Out-Null
 $msi = Get-ChildItem "desktopApp\build\compose\binaries\main-release\msi\*.msi" | Select-Object -First 1
 if ($msi) {
-  Copy-Item $msi.FullName "dist\windows\时账_TIME_LEDGER_v1.1.0_x64.msi" -Force
-  Write-Host "MSI -> dist\windows\时账_TIME_LEDGER_v1.1.0_x64.msi"
+  Copy-Item $msi.FullName "dist\windows\时账_TIME_LEDGER_v1.2.0_x64.msi" -Force
+  Write-Host "MSI -> dist\windows\时账_TIME_LEDGER_v1.2.0_x64.msi"
 } else {
   Write-Host "未找到 MSI，请检查 jpackage 输出"
 }

@@ -42,7 +42,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "时账 TIME LEDGER"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
             description = "一天一张票，把时间当钱花。"
             vendor = "ShiZhang"
             copyright = "© 2026 ShiZhang"

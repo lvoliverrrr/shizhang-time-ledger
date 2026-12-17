@@ -46,7 +46,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        vm?.onForeground()
+        val model = vm
+        if (model != null) {
+            model.setActive(true)
+            model.onForeground()
+        }
+    }
+
+    override fun onPause() {
+        // W15：退后台/息屏立即停掉 Compose ticker；计时由 startMs 推算，回前台 onForeground 一次补齐。
+        vm?.setActive(false)
+        super.onPause()
     }
 
     @Deprecated("Deprecated in Java")
