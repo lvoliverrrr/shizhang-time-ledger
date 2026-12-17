@@ -3,15 +3,17 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $gradle = if ($env:GRADLE) { $env:GRADLE } else { ".\gradlew.bat" }
+# jpackage 在中文 Windows 上读取 UTF-8 参数文件需要 UTF-8 默认编码
+if (-not $env:JAVA_TOOL_OPTIONS) { $env:JAVA_TOOL_OPTIONS = "-Dfile.encoding=UTF-8" }
 
-& $gradle ":desktopApp:createDistributable" ":desktopApp:packageMsi" --console=plain
+& $gradle ":desktopApp:createReleaseDistributable" ":desktopApp:packageReleaseMsi" --console=plain
 if ($LASTEXITCODE -ne 0) { throw "Gradle 构建失败" }
 
 New-Item -ItemType Directory -Force -Path "dist\windows" | Out-Null
-$msi = Get-ChildItem "desktopApp\build\compose\binaries\main\msi\*.msi" | Select-Object -First 1
+$msi = Get-ChildItem "desktopApp\build\compose\binaries\main-release\msi\*.msi" | Select-Object -First 1
 if ($msi) {
-  Copy-Item $msi.FullName "dist\windows\时账_TIME_LEDGER_v1.0.0_x64.msi" -Force
-  Write-Host "MSI -> dist\windows\时账_TIME_LEDGER_v1.0.0_x64.msi"
+  Copy-Item $msi.FullName "dist\windows\时账_TIME_LEDGER_v1.1.0_x64.msi" -Force
+  Write-Host "MSI -> dist\windows\时账_TIME_LEDGER_v1.1.0_x64.msi"
 } else {
   Write-Host "未找到 MSI，请检查 jpackage 输出"
 }
