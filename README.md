@@ -145,4 +145,3 @@ $env:PATH = "D:\tools\wix\WiX Toolset v3.14\bin;$env:PATH"
 | `docs/分类体系提案.md` | 分类体系 2.0（7 内置 + 自定义 + 权重）提案与依据 |
 | `docs/reference/时账_交接稿.md` | 原始需求与设计交接稿 |
 | `docs/reference/prototype/时账_界面设计04_定稿.html` | 视觉唯一真源原型 |
-| `时账_交接给Windows.md` | Windows 构建 / 发布 / 数据位置交接说明 |
