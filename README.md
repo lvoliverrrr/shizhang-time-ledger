@@ -13,12 +13,12 @@ Kotlin Multiplatform + Compose Multiplatform 的跨端时间记账应用：Andro
 - **GitHub Releases**（安装包与演示视频，最新为 v1.1.0 / W14）：<https://github.com/lvoliverrrr/shizhang-time-ledger/releases/latest>
   - Android：`shizhang-time-ledger-v1.1.0.apk`（侧载安装）、`shizhang-time-ledger-v1.1.0.aab`（Google Play 上传）
   - Windows x64：`shizhang-time-ledger-v1.1.0-windows-x64.msi`
-  - macOS arm64：`shizhang-time-ledger-v1.0.0-macos-arm64.dmg`（较早的 v1.0.0 构建，未在 Mac 上重编 W14；ad-hoc 签名，需右键 → 打开）
+  - macOS arm64：本次发布不附 macOS 包（本机为 Windows，W14 未在 Mac 上重编；旧版 DMG 已下架，源码仍在仓库，可在 Mac 上运行 `scripts/build_macos_dmg.sh` 构建）
   - 动效演示：`time-ledger-w14-motion-demo-60fps.mp4`（60fps，20.9s）、`time-ledger-w14-motion-preview.gif`
 - 截图：`screenshots/desktop/`（15 屏 780×1688 离屏渲染）与 `release/store/`（1080×1920 商店图 12 张、Windows 1280×720 图 8 张）
 - 发布说明与校验和：`release/store/common/release_notes_github_v1.1.0.md`、各 Release 附件中的 `SHA256SUMS.txt`
 
-> 说明：Android 与 Windows 安装包为 W14 最新构建（v1.1.0 / versionCode 2，悬停强反馈 + 全屏幕布转场）；macOS DMG 为较早一次在 macOS 上构建的 v1.0.0 共享代码快照（W14 未在 Mac 上重编，官网/Release 上会注明）。
+> 说明：当前发布只保留 W14 最新构建（v1.1.0 / versionCode 2，悬停强反馈 + 全屏幕布转场）；Android 与 Windows 均已重编，macOS 暂未提供 W14 安装包，旧版 v1.0.0 已从发布页移除。
 
 ## 目录结构
 
